@@ -1,0 +1,6 @@
+---
+# roles/docker/tasks/main.yml
+
+- import_tasks: 01-nas-mount.yml
+- import_tasks: 02-docker-install.yml
+- import_tasks: 03-deploy-containers.yml

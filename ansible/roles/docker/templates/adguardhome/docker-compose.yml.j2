@@ -1,0 +1,32 @@
+services:
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: adguardhome
+    restart: unless-stopped
+
+    healthcheck:
+      # Removed '|| kill 1'. Let Docker just mark it as "unhealthy" instead of killing it.
+      test: ["CMD-SHELL", "nslookup google.com 127.0.0.1 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "3000:80/tcp"
+    volumes:
+      # CORRECTED PATH: Use the VM's local mount point (/opt/docker) instead of the NAS path
+      - /opt/docker/adguardhome/conf:/opt/adguardhome/conf
+      # Local disk for SQLite databases to prevent NFS locks
+      - adguard_work:/opt/adguardhome/work
+    networks:
+      - npm_default
+
+networks:
+  npm_default:
+    external: true
+
+# This global block is required for named volumes
+volumes:
+  adguard_work:

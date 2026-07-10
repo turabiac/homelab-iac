@@ -1,0 +1,46 @@
+- name: Install required package for NFS connection # Critical for mounting NFS share from NAS
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+    update_cache: yes
+  become: yes
+
+- name: Create target folder for Docker data (/opt/docker)
+  ansible.builtin.file:
+    path: /opt/docker
+    state: directory
+  become: yes
+
+- name: Mount NFS share from NAS to local folder # Critical for Docker data persistence
+  ansible.posix.mount:
+    src: "192.168.8.30:/mnt/user/appdata/svc-docker01" # NAS IP and shared folder
+    path: "/opt/docker"                                # Ubuntu local mount point
+    opts: "rw,relatime,rsize=8192,wsize=8192,v3,tcp"   # Performance options
+    state: mounted
+    fstype: nfs
+  become: yes
+
+- name: Disk Expansion and LVM Resizing Operations
+  block:
+    # Attempt to grow the partition. Returns 1 if no space is available.
+    - name: Grow partition 3 on /dev/sda
+      ansible.builtin.shell: growpart /dev/sda 3
+      register: growpart_result
+      failed_when: growpart_result.rc != 0 and 'NOCHANGE' not in growpart_result.stdout
+      changed_when: "'CHANGED' in growpart_result.stdout"
+
+    # Resize the physical volume only if the partition was actually grown
+    - name: Resize LVM Physical Volume
+      ansible.builtin.shell: pvresize /dev/sda3
+      when: growpart_result.changed
+
+    # Extend the logical volume to use 100% of the newly allocated space
+    - name: Extend LVM Logical Volume
+      ansible.builtin.shell: lvextend -l +100%FREE /dev/mapper/ubuntu--vg-ubuntu--lv
+      when: growpart_result.changed
+
+    # Resize the ext4 filesystem to span the logical volume
+    - name: Resize the filesystem
+      ansible.builtin.shell: resize2fs /dev/mapper/ubuntu--vg-ubuntu--lv
+      when: growpart_result.changed
+  become: yes

@@ -1,0 +1,19 @@
+services:
+  npm:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: nginx-proxy-manager
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "81:81"
+      - "443:443"
+    volumes:
+      # Absolute paths pointing to the mounted NAS directory
+      - /opt/docker/nginx-proxy-manager/data:/data
+      - /opt/docker/nginx-proxy-manager/letsencrypt:/etc/letsencrypt
+    networks:
+      - npm_default
+
+networks:
+  npm_default:
+    external: true
