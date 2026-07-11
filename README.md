@@ -291,17 +291,18 @@ cd ansible && ansible-playbook playbooks/site.yml
 1. Add module to `terraform/environments/production/main.tf`:
 
 ```hcl
-module "svc_docker02" {
+module "node_name" {
   source            = "../../modules/proxmox_vm"
   target_node       = "pve01"
-  vm_name           = "svc-docker02"
+  vm_name           = "svc-docker01"
   os_user           = "svc-infra"
   vmid              = 201
   clone_template_id = 9000
   cpu               = "host"
-  cores             = 4
-  memory            = 4096
-  ip_address        = "192.168.8.21/24"
+  cores             = 2
+  memory            = 2048
+  bridge_name       = "vmbr0"
+  ip_address        = "192.168.8.20/24"
   gateway           = "192.168.8.1"
   ssh_public_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5..."
   storage_pool      = "local-lvm"
@@ -317,8 +318,8 @@ docker_nodes:
   hosts:
     svc_docker01:
       ansible_host: 192.168.8.20
-    svc_docker02:
-      ansible_host: 192.168.8.21
+   #  svc_docker02:
+   #    ansible_host: 192.168.8.21
 ```
 
 3. Redeploy:
@@ -762,5 +763,3 @@ For additional help:
 ---
 
 **Last Updated**: 2026-07-11  
-**Maintained By**: Infrastructure Team  
-**License**: See LICENSE file for details
