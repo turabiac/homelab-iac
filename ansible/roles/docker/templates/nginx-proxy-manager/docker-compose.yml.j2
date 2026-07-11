@@ -7,6 +7,13 @@ services:
       - "80:80"
       - "81:81"
       - "443:443"
+
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
     volumes:
       # Absolute paths pointing to the mounted NAS directory
       - /opt/docker/nginx-proxy-manager/data:/data

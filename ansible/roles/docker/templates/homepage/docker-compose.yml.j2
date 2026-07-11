@@ -5,6 +5,13 @@ services:
     restart: unless-stopped
     ports:
       - "3005:3000"
+
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    
     volumes:
       # Absolute path for config, local path for docker socket
       - /opt/docker/homepage/config:/app/config

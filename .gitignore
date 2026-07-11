@@ -27,4 +27,4 @@ ansible-master-key
 *.swp
 
 # --- Audit ---
-codebase_audit.txt
+codebase_audit.xml
