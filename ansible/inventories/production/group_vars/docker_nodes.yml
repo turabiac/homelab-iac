@@ -1,0 +1,4 @@
+# ansible/inventories/production/group_vars/docker_nodes.yml
+
+docker_storage_device: "/dev/sda"
+docker_storage_partition: "3"

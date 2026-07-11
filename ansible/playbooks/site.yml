@@ -1,4 +1,4 @@
-- hosts: docker_nodes
+- hosts: all
   gather_facts: no
   pre_tasks:
     # Wait until SSH daemon is up and running on all targeted nodes

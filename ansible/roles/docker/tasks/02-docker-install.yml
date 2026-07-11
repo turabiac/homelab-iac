@@ -75,12 +75,14 @@
     regexp: '^#?DNSStubListener='
     line: 'DNSStubListener=no'
   notify: Restart systemd-resolved
+  become: yes
 
 # Remove the broken symlink
 - name: Remove systemd-resolved resolv.conf symlink
   ansible.builtin.file:
     path: /etc/resolv.conf
     state: absent
+  become: yes
 
 # Create a static resolv.conf pointing to Cloudflare/Google
 - name: Create static resolv.conf
@@ -92,6 +94,7 @@
     owner: root
     group: root
     mode: '0644'
+  become: yes
 
 - name: Restart systemd-resolved
   ansible.builtin.systemd:

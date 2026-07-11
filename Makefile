@@ -1,15 +1,15 @@
-.PHONY: deploy destroy
+.PHONY: test deploy deploy-no-auto-approve destroy
+
+test:
+	cd terraform/environments/production && terraform init && terraform plan
+	cd ansible && ansible-playbook playbooks/site.yml --check --diff
 
 deploy:
-	# Provision the infrastructure
 	cd terraform/environments/production && terraform init && terraform apply -auto-approve
-	# Let Ansible handle the SSH connection polling automatically
 	cd ansible && ansible-playbook playbooks/site.yml
 
 deploy-no-auto-approve:
-	# Provision the infrastructure
 	cd terraform/environments/production && terraform init && terraform apply
-	# Let Ansible handle the SSH connection polling automatically
 	cd ansible && ansible-playbook playbooks/site.yml
 
 destroy:

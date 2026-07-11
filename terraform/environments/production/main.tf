@@ -1,6 +1,6 @@
 # terraform/environments/production/main.tf
 
-module "svc_docker01" {
+module "docker_node" {
   source            = "../../modules/proxmox_vm" 
   
   target_node       = "pve01" # Proxmox node to deploy the VM to
@@ -11,6 +11,7 @@ module "svc_docker01" {
   cpu               = "host"      # Use host CPU type for better performance
   cores             = 4
   memory            = 4096
+  bridge_name      = "vmbr0"     # Proxmox bridge for network connectivity
   ip_address        = "192.168.8.20/24"
   gateway           = "192.168.8.1"
   ssh_public_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF3zcKg2H3T0GimIu4bRvCzSivhwfCpa/k4Ds3ImM1Ne ansible-master-key"
