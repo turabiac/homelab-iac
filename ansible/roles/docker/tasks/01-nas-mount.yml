@@ -16,7 +16,7 @@
     src: "192.168.8.30:/mnt/user/appdata/svc-docker01"
     path: "/opt/docker"
     fstype: nfs
-    opts: "rw,relatime,v3,tcp,rsize=8192,wsize=8192,noauto,x-systemd.automount,x-systemd.idle-timeout=600,soft,timeo=100,retrans=2"
+    opts: "rw,relatime,v3,tcp,rsize=1048576,wsize=1048576,noauto,x-systemd.automount,x-systemd.idle-timeout=600,soft,timeo=100,retrans=2,nosuid,nodev,noexec"
     state: mounted
   become: yes
 
