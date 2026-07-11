@@ -68,16 +68,32 @@
     state: present
   become: yes
 
-# Disable systemd-resolved DNS stub listener to free port 53 for AdGuard
-- name: Configure systemd-resolved to free port 53
+# Disable systemd-resolved stub listener to free port 53
+- name: Disable DNSStubListener
   ansible.builtin.lineinfile:
     path: /etc/systemd/resolved.conf
     regexp: '^#?DNSStubListener='
     line: 'DNSStubListener=no'
-  become: yes
+  notify: Restart systemd-resolved
 
-# Restart systemd-resolved to apply changes
-- name: Restart systemd-resolved service
+# Remove the broken symlink
+- name: Remove systemd-resolved resolv.conf symlink
+  ansible.builtin.file:
+    path: /etc/resolv.conf
+    state: absent
+
+# Create a static resolv.conf pointing to Cloudflare/Google
+- name: Create static resolv.conf
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    content: |
+      nameserver 1.1.1.1
+      nameserver 8.8.8.8
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Restart systemd-resolved
   ansible.builtin.systemd:
     name: systemd-resolved
     state: restarted

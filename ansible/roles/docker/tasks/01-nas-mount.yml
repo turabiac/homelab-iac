@@ -11,27 +11,30 @@
     state: directory
   become: yes
 
-- name: Mount NFS share from NAS to local folder # Critical for Docker data persistence
+- name: Mount NFS share from NAS to local folder with resilient options
   ansible.posix.mount:
-    src: "192.168.8.30:/mnt/user/appdata/svc-docker01" # NAS IP and shared folder
-    path: "/opt/docker"                                # Ubuntu local mount point
-    opts: "rw,relatime,rsize=8192,wsize=8192,v3,tcp"   # Performance options
-    state: mounted
+    src: "192.168.8.30:/mnt/user/appdata/svc-docker01"
+    path: "/opt/docker"
     fstype: nfs
+    opts: "rw,relatime,v3,tcp,rsize=8192,wsize=8192,noauto,x-systemd.automount,x-systemd.idle-timeout=600,soft,timeo=100,retrans=2"
+    state: mounted
   become: yes
 
 - name: Disk Expansion and LVM Resizing Operations
   block:
-    # Attempt to grow the partition. Returns 1 if no space is available.
-    - name: Grow partition 3 on /dev/sda
-      ansible.builtin.shell: growpart /dev/sda 3
+    # Expand the partition dynamically based on inventory variables
+    - name: Expand the root partition
+      ansible.builtin.command:
+        cmd: "growpart {{ docker_storage_device }} {{ docker_storage_partition }}"
       register: growpart_result
-      failed_when: growpart_result.rc != 0 and 'NOCHANGE' not in growpart_result.stdout
       changed_when: "'CHANGED' in growpart_result.stdout"
+      failed_when: 
+        - growpart_result.rc != 0
+        - "'NOCHANGE' not in growpart_result.stdout"
 
     # Resize the physical volume only if the partition was actually grown
     - name: Resize LVM Physical Volume
-      ansible.builtin.shell: pvresize /dev/sda3
+      ansible.builtin.shell: pvresize {{ docker_storage_device }}{{ docker_storage_partition }}
       when: growpart_result.changed
 
     # Extend the logical volume to use 100% of the newly allocated space

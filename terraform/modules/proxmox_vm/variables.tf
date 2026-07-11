@@ -50,6 +50,11 @@ variable "gateway" {
   description = "Default gateway (e.g. 192.168.1.1)"
 }
 
+variable "bridge_name" {
+  type        = string
+  description = "Name of the network bridge (e.g. vmbr0)"
+}
+
 variable "ssh_public_key" {
   type        = string
   description = "Public SSH key to inject via Cloud-Init"

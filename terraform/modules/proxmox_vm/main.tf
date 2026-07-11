@@ -36,7 +36,7 @@ resource "proxmox_virtual_environment_vm" "this" {
 
   # 2. Attach to the default Proxmox bridge
   network_device {
-    bridge = "vmbr0"
+    bridge = var.bridge_name
   }
 
   # 3. OS Disk (scsi0) - Cloned from template and resized

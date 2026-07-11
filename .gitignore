@@ -25,3 +25,6 @@ ansible-master-key
 .vscode/
 .idea/
 *.swp
+
+# --- Audit ---
+codebase_audit.txt
