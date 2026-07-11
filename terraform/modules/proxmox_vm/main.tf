@@ -44,6 +44,9 @@ resource "proxmox_virtual_environment_vm" "this" {
     datastore_id = var.storage_pool
     interface    = "scsi0"
     size         = var.os_disk_size
+    ssd          = true
+    discard      = "on"
+    iothread     = true
   }
 
   # 4. Optional Data Disk (scsi1) - Only created if data_disk_size > 0
@@ -53,6 +56,9 @@ resource "proxmox_virtual_environment_vm" "this" {
       datastore_id = var.storage_pool
       interface    = "scsi1"
       size         = var.data_disk_size
+      ssd          = false
+      discard      = "on"
+      iothread     = true
     }
   }
 
