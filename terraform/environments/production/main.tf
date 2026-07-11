@@ -9,8 +9,8 @@ module "docker_node" {
   vmid              = 200
   clone_template_id = 9000
   cpu               = "host"      # Use host CPU type for better performance
-  cores             = 4
-  memory            = 4096
+  cores             = 2
+  memory            = 2048
   bridge_name      = "vmbr0"     # Proxmox bridge for network connectivity
   ip_address        = "192.168.8.20/24"
   gateway           = "192.168.8.1"
