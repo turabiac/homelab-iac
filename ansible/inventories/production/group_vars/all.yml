@@ -1,0 +1,3 @@
+# Project-local known_hosts keeps VM recreates working without disabling SSH verification.
+homelab_known_hosts_file: "{{ inventory_dir }}/../../.ssh_known_hosts"
+ansible_ssh_common_args: "-o UserKnownHostsFile={{ homelab_known_hosts_file }} -o StrictHostKeyChecking=yes"
