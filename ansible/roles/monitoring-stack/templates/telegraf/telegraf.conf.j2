@@ -1,0 +1,14 @@
+[agent]
+  interval = "{{ prometheus_scrape_interval }}"
+
+[[outputs.prometheus_client]]
+  listen = ":9273"
+  metric_version = 2
+
+[[inputs.docker]]
+  endpoint = "unix:///var/run/docker.sock"
+
+[[inputs.nut]]
+  server = "192.168.8.40"
+  port = 3493
+  nut = "fsp_ups"

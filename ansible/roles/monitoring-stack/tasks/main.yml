@@ -1,0 +1,8 @@
+---
+# roles/monitoring-stack/tasks/main.yml
+# Idempotent deployment of mon-stack01 observability services.
+
+- import_tasks: 01-nas-mount.yml
+- import_tasks: 02-docker-install.yml
+- import_tasks: 03-deploy-configs.yml
+- import_tasks: 04-deploy-containers.yml

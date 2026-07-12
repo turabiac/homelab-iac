@@ -1,0 +1,17 @@
+---
+# Deploy service configs before containers start (bind mounts require real files).
+
+- name: Deploy Prometheus configuration
+  ansible.builtin.template:
+    src: prometheus/prometheus.yml.j2
+    dest: "{{ docker_data_mount }}/prometheus/config/prometheus.yml"
+    mode: "0666"
+  notify: Reload prometheus
+
+- name: Deploy Telegraf configuration
+  ansible.builtin.template:
+    src: telegraf/telegraf.conf.j2
+    dest: "{{ docker_data_mount }}/telegraf/telegraf.conf"
+    mode: "0644"
+  notify: Restart monitoring stack
+  become: yes

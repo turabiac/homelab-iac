@@ -1,0 +1,34 @@
+global:
+  scrape_interval: {{ prometheus_scrape_interval }}
+  scrape_timeout: {{ prometheus_scrape_timeout }}
+  evaluation_interval: {{ prometheus_scrape_interval }}
+
+rule_files:
+  - "rules.yml"
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['127.0.0.1:9090']
+
+  - job_name: 'nut-ups'
+    metrics_path: /nut
+    params:
+      target: ['{{ nut_server }}']
+    static_configs:
+      - targets:
+          - '{{ nut_server }}'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: {{ nut_exporter_address }}
+
+  - job_name: 'proxmox-hardware'
+    static_configs:
+      - targets: ['{{ proxmox_node_exporter_target }}']
+  - job_name: 'nas'
+    static_configs:
+      - targets: ['{{ nas_node_exporter_target }}']

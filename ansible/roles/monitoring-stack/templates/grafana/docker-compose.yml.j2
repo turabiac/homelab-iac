@@ -1,0 +1,14 @@
+# PLACEHOLDER — replace with your audited compose file from mon-stack01.
+
+services:
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - {{ docker_data_mount }}/grafana:/var/lib/grafana
+    environment:
+      - TZ={{ monitoring_timezone }}
+      - GF_SECURITY_ADMIN_USER={{ grafana_admin_user }}

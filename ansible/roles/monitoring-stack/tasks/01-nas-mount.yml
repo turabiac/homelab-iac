@@ -1,0 +1,64 @@
+---
+# Mount NAS share for persistent monitoring data (Grafana DB, Prometheus config, etc.)
+
+- name: Install NFS client packages
+  ansible.builtin.apt:
+    name:
+      - nfs-common
+      - cloud-guest-utils
+    state: present
+    update_cache: yes
+  become: yes
+
+- name: Create Docker data mount point
+  ansible.builtin.file:
+    path: "{{ docker_data_mount }}"
+    state: directory
+    mode: "0777"
+  become: yes
+
+- name: Create per-service data directories on NAS mount
+  ansible.builtin.file:
+    path: "{{ docker_data_mount }}/{{ item }}"
+    state: directory
+    mode: "0777"
+  loop:
+    - prometheus/data
+    - prometheus/config
+    - grafana
+    - telegraf
+    - nut-exporter
+  become: yes
+
+- name: Mount NAS appdata share for monitoring node
+  ansible.posix.mount:
+    path: "{{ docker_data_mount }}"
+    src: "{{ nas_server }}:{{ nas_export_path }}/mon-stack01"
+    fstype: nfs
+    opts: "rw,sync,hard,intr,nfsvers=3"
+    state: mounted
+  become: yes
+
+- name: Disk Expansion and LVM Resizing Operations
+  block:
+    - name: Expand the root partition
+      ansible.builtin.command:
+        cmd: "growpart {{ docker_storage_device }} {{ docker_storage_partition }}"
+      register: growpart_result
+      changed_when: "'CHANGED' in growpart_result.stdout"
+      failed_when:
+        - growpart_result.rc != 0
+        - "'NOCHANGE' not in growpart_result.stdout"
+
+    - name: Resize LVM Physical Volume
+      ansible.builtin.shell: pvresize {{ docker_storage_device }}{{ docker_storage_partition }}
+      when: growpart_result.changed
+
+    - name: Extend LVM Logical Volume
+      ansible.builtin.shell: lvextend -l +100%FREE /dev/mapper/ubuntu--vg-ubuntu--lv
+      when: growpart_result.changed
+
+    - name: Resize the filesystem
+      ansible.builtin.shell: resize2fs /dev/mapper/ubuntu--vg-ubuntu--lv
+      when: growpart_result.changed
+  become: yes

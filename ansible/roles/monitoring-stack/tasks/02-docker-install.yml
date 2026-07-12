@@ -1,3 +1,11 @@
+---
+# Reuse proven Docker install tasks from the docker role (DRY / idempotent).
+
+# - name: Install Docker Engine via shared docker role tasks
+#   ansible.builtin.import_role:
+#     name: docker
+#     tasks_from: 02-docker-install.yml
+
 - name: Install required packages for Docker installation
   ansible.builtin.apt:
     name:
@@ -60,38 +68,4 @@
     name: "{{ os_user | default('svc-infra') }}"
     groups: docker
     append: yes
-  become: yes
-
-- name: Create external Docker network for reverse proxy
-  community.docker.docker_network:
-    name: npm_default
-    state: present
-  become: yes
-
-# Disable systemd-resolved stub listener to free port 53
-- name: Disable DNSStubListener
-  ansible.builtin.lineinfile:
-    path: /etc/systemd/resolved.conf
-    regexp: '^#?DNSStubListener='
-    line: 'DNSStubListener=no'
-  notify: Restart systemd-resolved
-  become: yes
-
-# Remove the broken symlink
-- name: Remove systemd-resolved resolv.conf symlink
-  ansible.builtin.file:
-    path: /etc/resolv.conf
-    state: absent
-  become: yes
-
-# Create a static resolv.conf pointing to Cloudflare/Google
-- name: Create static resolv.conf
-  ansible.builtin.copy:
-    dest: /etc/resolv.conf
-    content: |
-      nameserver 1.1.1.1
-      nameserver 8.8.8.8
-    owner: root
-    group: root
-    mode: '0644'
   become: yes

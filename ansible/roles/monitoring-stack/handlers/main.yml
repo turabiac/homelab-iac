@@ -1,0 +1,15 @@
+---
+- name: Reload prometheus
+  community.docker.docker_container_exec:
+    container: prometheus
+    command: kill -HUP 1
+  become: yes
+  listen: Reload prometheus
+
+- name: Restart monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: "/opt/stacks/{{ item }}"
+    state: restarted
+  become: yes
+  loop: "{{ monitoring_services }}"
+  listen: Restart monitoring stack

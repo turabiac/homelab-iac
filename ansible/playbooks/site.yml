@@ -1,4 +1,4 @@
-- hosts: all
+- hosts: docker_nodes
   gather_facts: no
   pre_tasks:
     # Wait until SSH daemon is up and running on all targeted nodes
@@ -12,4 +12,20 @@
       ansible.builtin.setup:
 
   roles:
-    - docker
+    - docker-stack
+
+- hosts: monitoring_nodes
+  gather_facts: no
+  pre_tasks:
+    # Wait until SSH daemon is up and running on all targeted nodes
+    - name: Wait for target connection to become reachable/usable
+      ansible.builtin.wait_for_connection:
+        delay: 3
+        timeout: 300
+
+    # Gather system facts explicitly after the connection is established
+    - name: Gather facts for the first time
+      ansible.builtin.setup:
+
+  roles:
+    - monitoring-stack

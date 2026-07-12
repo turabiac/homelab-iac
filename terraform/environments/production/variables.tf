@@ -10,3 +10,8 @@ variable "proxmox_api_token" {
   description = "Proxmox API token in format: user@realm!tokenid=uuid"
   sensitive   = true
 }
+
+variable "ssh_public_key" {
+  type        = string
+  description = "SSH public key injected via cloud-init for VM login"
+}

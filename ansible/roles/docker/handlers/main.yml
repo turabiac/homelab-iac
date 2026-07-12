@@ -1,7 +1,0 @@
-# ansible/roles/docker/handlers/main.yml
----
-- name: Restart systemd-resolved
-  ansible.builtin.systemd:
-    name: systemd-resolved
-    state: restarted
-  become: yes

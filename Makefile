@@ -1,4 +1,4 @@
-.PHONY: test deploy deploy-no-auto-approve destroy
+.PHONY: test deploy deploy-no-auto-approve deploy-mon-stack destroy
 
 test:
 	cd terraform/environments/production && terraform init && terraform plan
@@ -11,6 +11,14 @@ deploy:
 deploy-no-auto-approve:
 	cd terraform/environments/production && terraform init && terraform apply
 	cd ansible && ansible-playbook playbooks/site.yml
+
+deploy-mon-stack:
+	cd terraform/environments/production && terraform init && terraform apply -auto-approve
+	cd ansible && ansible-playbook playbooks/mon-stack.yml
+
+deploy-mon-stack-no-auto-approve:
+	cd terraform/environments/production && terraform init && terraform apply
+	cd ansible && ansible-playbook playbooks/mon-stack.yml
 
 destroy:
 	# Tear down the infrastructure
