@@ -28,6 +28,8 @@ graph TB
         AGH["AdGuard Home"]
         NPM["Nginx Proxy Manager"]
         HP["Homepage"]
+        HB["Homebox"]
+        PT["Promtail"]
     end
 
     subgraph MonStack["mon-stack01 services"]
@@ -48,7 +50,7 @@ graph TB
 
 | Host | Proxmox VM | IP | Ansible group | Services |
 |------|------------|-----|---------------|----------|
-| Docker stack | `svc-docker01` | `192.168.8.20` | `docker_nodes` | AdGuard Home, Nginx Proxy Manager, Homepage |
+| Docker stack | `svc-docker01` | `192.168.8.20` | `docker_nodes` | AdGuard Home, Nginx Proxy Manager, Homepage, Homebox, Promtail |
 | Monitoring | `mon-stack01` | `192.168.8.40` | `monitoring_nodes` | Prometheus, Grafana, Telegraf, exporters |
 
 Shared: Proxmox node `pve01`, Ubuntu 22.04 template VMID `9000`, automation user `svc-infra`, gateway `192.168.8.1`.
@@ -86,6 +88,16 @@ cp terraform/environments/production/secrets.auto.tfvars.example \
 
 Create a Proxmox API token under **Datacenter → Permissions → API Tokens**. The SSH public key must match the private key on your control node.
 
+On the Ansible control node, create local-only secrets for the docker stack (not committed):
+
+```bash
+cp ansible/inventories/production/group_vars/docker_nodes/secrets.yml.example \
+   ansible/inventories/production/group_vars/docker_nodes/secrets.yml
+# Generate a pepper: openssl rand -base64 48 | tr -d '\n'
+# Paste the value into secrets.yml as homebox_auth_api_key_pepper
+chmod 600 ansible/inventories/production/group_vars/docker_nodes/secrets.yml
+```
+
 ### 2. Deploy everything
 
 ```bash
@@ -111,6 +123,7 @@ ssh svc-infra@192.168.8.40 'docker ps --format "table {{.Names}}\t{{.Status}}"'
 | AdGuard Home | `http://192.168.8.20:3000` |
 | Nginx Proxy Manager | `http://192.168.8.20:81` |
 | Homepage | `http://192.168.8.20:3005` |
+| Homebox | `http://192.168.8.20:3100` |
 | Grafana | `http://192.168.8.40:3000` (default credentials set in Ansible vars) |
 | Prometheus | `http://192.168.8.40:9090` |
 
@@ -133,7 +146,7 @@ ssh svc-infra@192.168.8.40 'docker ps --format "table {{.Names}}\t{{.Status}}"'
 
 **Stage 2 — Ansible** (`ansible/`)
 
-- `docker-stack` role: NFS mount → Docker install → AdGuard / NPM / Homepage
+- `docker-stack` role: NFS mount → Docker install → AdGuard / NPM / Homepage / Homebox / Promtail (log shipper to Loki)
 - `monitoring-stack` role: NFS mount → Docker install → Prometheus / Grafana / Telegraf / exporters
 
 Playbooks:
@@ -161,7 +174,7 @@ homelab-iac/
     │   ├── hosts.yml
     │   └── group_vars/
     └── roles/
-        ├── docker-stack/               # AdGuard, NPM, Homepage
+        ├── docker-stack/               # AdGuard, NPM, Homepage, Homebox, Promtail
         └── monitoring-stack/           # Prometheus, Grafana, exporters
 ```
 
@@ -179,6 +192,7 @@ For troubleshooting (SSH timeouts, NFS mounts, container failures), see the runb
 **Never commit:**
 
 - `secrets.auto.tfvars` or any `*.tfvars` with real values
+- `group_vars/docker_nodes/secrets.yml` (use `secrets.yml.example` as a template)
 - `terraform.tfstate` / `terraform.tfstate.backup`
 - SSH private keys or Ansible Vault passwords
 

@@ -6,7 +6,7 @@ This runbook describes how to **destroy and fully rebuild** the homelab VMs and 
 
 | Host | VM name (Proxmox) | IP | Ansible group | Role |
 |------|-------------------|-----|---------------|------|
-| Docker stack | `svc-docker01` | `192.168.8.20` | `docker_nodes` | AdGuard, NPM, Homepage |
+| Docker stack | `svc-docker01` | `192.168.8.20` | `docker_nodes` | AdGuard, NPM, Homepage, Homebox, Promtail |
 | Monitoring stack | `mon-stack01` | `192.168.8.40` | `monitoring_nodes` | Prometheus, Grafana, exporters |
 
 Shared dependencies:
@@ -205,7 +205,7 @@ Expected NFS mounts:
 ssh svc-infra@192.168.8.20 'docker ps --format "table {{.Names}}\t{{.Status}}"'
 ```
 
-Expected containers include: `adguardhome`, `nginx-proxy-manager`, `homepage`.
+Expected containers include: `adguardhome`, `nginx-proxy-manager`, `homepage`, `homebox`, `promtail`.
 
 Quick HTTP checks (from a machine on the same network):
 
@@ -213,6 +213,7 @@ Quick HTTP checks (from a machine on the same network):
 curl -s -o /dev/null -w "%{http_code}\n" http://192.168.8.20:3000   # AdGuard Home
 curl -s -o /dev/null -w "%{http_code}\n" http://192.168.8.20:81     # Nginx Proxy Manager
 curl -s -o /dev/null -w "%{http_code}\n" http://192.168.8.20:3005   # Homepage
+curl -s -o /dev/null -w "%{http_code}\n" http://192.168.8.20:3100   # Homebox
 ```
 
 ### 4.4 Monitoring stack (mon-stack01)
