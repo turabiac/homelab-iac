@@ -22,7 +22,7 @@ services:
       - HBOX_LOG_FORMAT=text
       - HBOX_WEB_MAX_UPLOAD_SIZE=10
       - HBOX_OPTIONS_ALLOW_ANALYTICS=false
-      # Plaintext only on the VM after render. Source is Ansible Vault in docker_nodes.yml.
+      # Rendered onto the VM at deploy time. The value lives in gitignored group_vars/docker_nodes/secrets.yml.
       - HBOX_AUTH_API_KEY_PEPPER={{ homebox_auth_api_key_pepper | quote }}
     mem_limit: 256m
     networks:

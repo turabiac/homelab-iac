@@ -1,0 +1,11 @@
+# Public vars for the docker_nodes group.
+# Ansible loads this directory and ignores group_vars/docker_nodes.yml if that file also exists.
+
+docker_storage_device: "/dev/sda"
+docker_storage_partition: "3"
+
+# Promtail on svc-docker01 pushes to Loki on mon-stack01.
+promtail_loki_push_url: "http://192.168.8.40:3100/loki/api/v1/push"
+
+# homebox_auth_api_key_pepper is in secrets.yml beside this file.
+# secrets.yml is gitignored. Generate it on the control node; do not commit it.

@@ -14,7 +14,7 @@ secrets.auto.tfvars
 
 # --- Ansible ---
 *.retry
-# Vault files without passwords or secret yaml files
+# Local secret files. group_vars/docker_nodes/secrets.yml matches this.
 *secrets*.yml
 *secrets*.yaml
 .vault_pass
