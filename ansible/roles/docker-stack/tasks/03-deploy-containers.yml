@@ -16,6 +16,7 @@
     - adguardhome
     - homepage
     - nginx-proxy-manager
+    - promtail
   become: yes
 
 # Copy the compose templates from Git to the server
@@ -28,6 +29,16 @@
     - adguardhome
     - homepage
     - nginx-proxy-manager
+    - promtail
+  become: yes
+
+# Promtail needs its scrape config beside the compose file before the container starts.
+- name: Deploy Promtail config
+  ansible.builtin.template:
+    src: promtail/promtail-config.yaml.j2
+    dest: /opt/stacks/promtail/promtail-config.yaml
+    mode: '0644'
+  notify: Restart promtail
   become: yes
 
 # Deploy the containers (Replaces up.sh)
@@ -39,4 +50,5 @@
     - adguardhome
     - homepage
     - nginx-proxy-manager
+    - promtail
   become: yes

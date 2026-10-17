@@ -1,0 +1,14 @@
+services:
+  promtail:
+    image: grafana/promtail:3.0.0
+    container_name: promtail
+    restart: unless-stopped
+    volumes:
+      # Config is rendered by Ansible into this stack directory on the OS disk.
+      - ./promtail-config.yaml:/etc/promtail/config.yml:ro
+      # Read-only host logs. Promtail ships them to Loki; it must not write the journal.
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    command: -config.file=/etc/promtail/config.yml

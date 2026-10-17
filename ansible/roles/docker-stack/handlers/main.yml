@@ -1,7 +1,7 @@
-# # ansible/roles/docker/handlers/main.yml
-# ---
-# - name: Restart systemd-resolved
-#   ansible.builtin.systemd:
-#     name: systemd-resolved
-#     state: restarted
-#   become: yes
+---
+- name: Restart promtail
+  community.docker.docker_compose_v2:
+    project_src: /opt/stacks/promtail
+    state: present
+    recreate: always
+  become: yes
