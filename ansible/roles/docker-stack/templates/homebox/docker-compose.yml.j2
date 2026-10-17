@@ -1,0 +1,34 @@
+services:
+  homebox:
+    image: ghcr.io/sysadminsmedia/homebox:0.26.2
+    container_name: homebox
+    restart: unless-stopped
+    ports:
+      - "3100:7745"
+
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+    volumes:
+      # Host path is the NAS appdata mount (/opt/docker), same pattern as Homepage and NPM.
+      # Ansible mounts 192.168.8.30:/mnt/user/appdata/svc-docker01 there. Compose does not open SMB itself.
+      - /opt/docker/homebox/data:/data
+    environment:
+      - TZ=Europe/Istanbul
+      - HBOX_LOG_LEVEL=info
+      - HBOX_LOG_FORMAT=text
+      - HBOX_WEB_MAX_UPLOAD_SIZE=10
+      - HBOX_OPTIONS_ALLOW_ANALYTICS=false
+      # Plaintext only on the VM after render. Source is Ansible Vault in docker_nodes.yml.
+      - HBOX_AUTH_API_KEY_PEPPER={{ homebox_auth_api_key_pepper | quote }}
+    mem_limit: 256m
+    networks:
+      # Added to the same network for reverse proxy access
+      - npm_default
+
+networks:
+  npm_default:
+    external: true
