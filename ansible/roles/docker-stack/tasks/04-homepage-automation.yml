@@ -1,0 +1,45 @@
+# Homepage keeps itself current:
+#  - homepage-sync   adds new nginx-proxy-manager hosts to services.yaml (every 2 minutes)
+#  - homepage-update installs new v2 images and rolls back a broken one (weekly)
+- name: Install PyYAML for the Homepage scripts
+  ansible.builtin.apt:
+    name: python3-yaml
+    state: present
+  become: yes
+
+- name: Install Homepage scripts
+  ansible.builtin.copy:
+    src: "homepage/{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - homepage-sync
+    - homepage-update
+  become: yes
+
+- name: Install Homepage systemd units
+  ansible.builtin.copy:
+    src: "homepage/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - homepage-sync.service
+    - homepage-sync.timer
+    - homepage-update.service
+    - homepage-update.timer
+  become: yes
+
+- name: Enable Homepage timers
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - homepage-sync.timer
+    - homepage-update.timer
+  become: yes

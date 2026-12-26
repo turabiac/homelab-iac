@@ -147,6 +147,7 @@ ssh svc-infra@192.168.8.40 'docker ps --format "table {{.Names}}\t{{.Status}}"'
 **Stage 2 — Ansible** (`ansible/`)
 
 - `docker-stack` role: NFS mount → Docker install → AdGuard / NPM / Homepage / Homebox / Promtail (log shipper to Loki)
+  - Homepage keeps itself current with two systemd timers: `homepage-sync` adds every new Nginx Proxy Manager host to the dashboard, `homepage-update` installs new `v2` images weekly and rolls back a version that does not come up healthy
 - `monitoring-stack` role: NFS mount → Docker install → Prometheus / Grafana / Telegraf / exporters
 
 Playbooks:

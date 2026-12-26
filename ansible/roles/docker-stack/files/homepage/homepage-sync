@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""homepage-sync: adds the addresses of nginx-proxy-manager to the Homepage dashboard.
+
+- Every proxy host that is enabled in NPM and missing from services.yaml is added.
+- Handwritten lines are never touched. Only entries between "# AUTO BEGIN <host>" and
+  "# AUTO END <host>" are managed: they are removed when the host is gone from NPM, and
+  their target IP and port are kept up to date. Name, icon, description and group of such
+  an entry can be edited by hand, the edits stay.
+- A host that is mentioned anywhere in the file, comments included, is not added.
+  To hide one, write "# hide: example.lab.local" in the file.
+Usage: homepage-sync [--dry-run]     --dry-run shows the difference and writes nothing
+"""
+import collections, difflib, json, os, re, shutil, sqlite3, ssl, sys, tempfile, time, urllib.request
+import yaml
+
+YAML = os.environ.get("HS_YAML", "/opt/docker/homepage/config/services.yaml")
+DB = os.environ.get("HS_DB", "/opt/docker/nginx-proxy-manager/data/database.sqlite")
+BACKUPS = os.environ.get("HS_BACKUPS", "/var/lib/homepage-sync")
+SELF = {"home.lab.local"}
+OTHER = "Other"
+ICONS = "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/tree.json"
+
+BEGIN = re.compile(r"^\s*# AUTO BEGIN (\S+)")
+END = re.compile(r"^\s*# AUTO END (\S+)")
+GROUP = re.compile(r"^- +(.+?):\s*$")
+
+
+def fail(message):
+    print("<3>" + message, flush=True)           # <3> = priority "err" in the journal
+    sys.exit(1)
+
+
+def proxy_hosts():
+    """Enabled hosts of NPM: {name: (scheme, ip, port, has_certificate)}"""
+    if os.path.exists(DB + "-journal"):
+        print("NPM is writing right now, trying again next time")
+        sys.exit(0)
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, "npm.sqlite")
+        shutil.copyfile(DB, copy)
+        c = sqlite3.connect(copy)
+        if c.execute("pragma quick_check").fetchone()[0] != "ok":
+            fail("the copy of the NPM database is damaged, nothing changed")
+        rows = c.execute(
+            "select domain_names, forward_scheme, forward_host, forward_port, certificate_id"
+            " from proxy_host where enabled=1 and is_deleted=0 order by id").fetchall()
+        c.close()
+    if not rows:
+        fail("NPM lists no enabled host at all, nothing changed")
+    result = collections.OrderedDict()
+    for names, scheme, ip, port, certificate in rows:
+        name = json.loads(names)[0].lower()      # the first name stands for its aliases
+        if re.fullmatch(r"[a-z0-9.-]+", name) and re.fullmatch(r"[A-Za-z0-9.-]+", ip):
+            result[name] = (scheme, ip, int(port), bool(certificate))
+    return result
+
+
+def blocks(lines):
+    """Managed entries as [(host, first_line, last_line)]"""
+    result, current = [], None
+    for i, line in enumerate(lines):
+        b, e = BEGIN.match(line), END.match(line)
+        if b:
+            if current:
+                fail("services.yaml: block of %s is not closed, nothing changed" % current[0])
+            current = (b.group(1), i)
+        elif e:
+            if not current or current[0] != e.group(1):
+                fail("services.yaml: block of %s has no beginning, nothing changed" % e.group(1))
+            result.append((current[0], current[1], i))
+            current = None
+    if current:
+        fail("services.yaml: block of %s is not closed, nothing changed" % current[0])
+    return result
+
+
+def handwritten(lines):
+    """The file without managed blocks and the 'Other' header, for comparison"""
+    skip = set()
+    for _, i, j in blocks(lines):
+        skip.update(range(i, j + 1))
+    rest = [s for n, s in enumerate(lines) if n not in skip]
+    return [s for s in rest if s.strip() and s.strip() != "- %s:" % OTHER]
+
+
+def groups(lines):
+    """[(name, first_line, insert_position)]"""
+    heads = [(m.group(1).strip("'\""), i) for i, s in enumerate(lines) for m in [GROUP.match(s)] if m]
+    result = []
+    for n, (name, i) in enumerate(heads):
+        stop = heads[n + 1][1] if n + 1 < len(heads) else len(lines)
+        last = i
+        for k in range(i, stop):
+            if END.match(lines[k]) or (lines[k].strip() and not lines[k].lstrip().startswith("#")):
+                last = k
+        result.append((name, i, last + 1))
+    return result
+
+
+def pick_group(lines, ip):
+    """The group that holds all other services of this machine, otherwise OTHER"""
+    found = set()
+    for name, i, j in groups(lines):
+        for s in lines[i:j]:
+            if not s.lstrip().startswith("#") and re.search(r"(?<![\d.])%s(?!\d)(?!\.\d)" % re.escape(ip), s):
+                found.add(name)
+    found.discard(OTHER)
+    return found.pop() if len(found) == 1 else OTHER
+
+
+def fold(text):
+    return text.translate(str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosucgiosu")).lower().strip()
+
+
+def display_name(short, scheme, ip, port):
+    """Uses the page title when it is the host name with Turkish letters (nobetci = Nöbetçi)"""
+    try:
+        ctx = ssl._create_unverified_context()
+        with urllib.request.urlopen("%s://%s:%d/" % (scheme, ip, port), timeout=6, context=ctx) as r:
+            m = re.search(r"<title[^>]*>([^<]{1,80})<", r.read(65536).decode("utf-8", "ignore"), re.I)
+        if m and fold(m.group(1)) == fold(short):
+            return m.group(1).strip()
+    except Exception:
+        pass
+    return short[:1].upper() + short[1:]
+
+
+def icon(short):
+    global _icons
+    try:
+        _icons
+    except NameError:
+        try:
+            with urllib.request.urlopen(ICONS, timeout=20) as r:
+                _icons = set(json.load(r)["png"])
+        except Exception:
+            _icons = set()
+    return short + ".png" if short + ".png" in _icons else "mdi-web"
+
+
+def new_block(host, target, indent):
+    scheme, ip, port, https = target
+    short = host.split(".")[0]
+    name = display_name(short, scheme, ip, port)
+    return [indent + s for s in (
+        "# AUTO BEGIN %s" % host,
+        "- %s:" % json.dumps(name, ensure_ascii=False),
+        "    icon: %s" % icon(short),
+        "    href: %s://%s" % ("https" if https else "http", host),
+        "    siteMonitor: %s://%s:%d" % (scheme, ip, port),
+        "    description: |",
+        "      Added automatically",
+        "      IP: %s:%d" % (ip, port),
+        "# AUTO END %s" % host)]
+
+
+def sync(text, hosts):
+    lines = text.splitlines()
+    events = []
+
+    # 1) drop entries whose host is gone, correct changed targets
+    for host, i, j in reversed(blocks(lines)):
+        if host not in hosts:
+            trial = lines[:i] + lines[j + 1:]
+            empty = [g for g in yaml.safe_load("\n".join(trial)) or [] if not list(g.values())[0]]
+            if empty and list(empty[0])[0] != OTHER:
+                events.append("%s not removed: group '%s' would be empty" % (host, list(empty[0])[0]))
+                continue
+            lines = trial
+            if empty:
+                k = next(n for n, s in enumerate(lines) if GROUP.match(s) and GROUP.match(s).group(1) == OTHER)
+                del lines[k]
+            events.append("%s removed" % host)
+            continue
+        scheme, ip, port, _ = hosts[host]
+        for k in range(i, j):
+            if lines[k].lstrip().startswith("#"):
+                continue
+            new = re.sub(r"^(\s*siteMonitor:\s*).*$", r"\g<1>%s://%s:%d" % (scheme, ip, port), lines[k])
+            new = re.sub(r"^(\s*IP: ).*$", r"\g<1>%s:%d" % (ip, port), new)
+            if new != lines[k]:
+                lines[k] = new
+                if "siteMonitor" in new:
+                    events.append("%s has a new target: %s:%d" % (host, ip, port))
+
+    # 2) add what is missing from the page
+    for host, target in hosts.items():
+        if host in SELF or re.search(r"(?<![\w.-])%s(?![\w-])" % re.escape(host), "\n".join(lines), re.I):
+            continue
+        active = "\n".join(s for s in lines if not s.lstrip().startswith("#"))
+        if re.search(r"https?://%s:%d(?!\d)" % (re.escape(target[1]), target[2]), active):
+            continue
+        group = pick_group(lines, target[1])
+        place = next((g for g in groups(lines) if g[0] == group), None)
+        if place is None:
+            while lines and not lines[-1].strip():
+                lines.pop()
+            lines += ["", "- %s:" % OTHER]
+            place = (OTHER, len(lines) - 1, len(lines))
+        first = next((s for s in lines[place[1] + 1:place[2]] if re.match(r"\s+- ", s)), "    - ")
+        indent = re.match(r"\s+", first).group(0)
+        lines[place[2]:place[2]] = new_block(host, target, indent)
+        events.append("%s added (group: %s)" % (host, group))
+    return lines, events
+
+
+def main():
+    dry_run = "--dry-run" in sys.argv
+    try:
+        with open(YAML, "rb") as f:
+            raw = f.read()
+        hosts = proxy_hosts()
+    except sqlite3.Error as e:
+        fail("cannot read the NPM database (%s), nothing changed" % e)
+    except OSError as e:                         # the NAS is down: wait quietly
+        print("cannot read the NAS data (%s), nothing changed" % e.__class__.__name__)
+        return
+    text = raw.decode("utf-8")
+    if not isinstance(yaml.safe_load(text), list):
+        fail("services.yaml is empty or not a list, nothing changed")
+    newline = "\r\n" if "\r\n" in text else "\n"
+
+    lines, events = sync(text, hosts)
+    if lines == text.splitlines():
+        if dry_run:
+            print("\n".join(events + ["no difference"]))
+        return
+
+    result = newline.join(lines) + newline
+    # Safety net: handwritten lines must be identical and no group may be empty,
+    # an empty group breaks the whole page
+    if handwritten(lines) != handwritten(text.splitlines()):
+        fail("handwritten lines would change, nothing written")
+    for g in yaml.safe_load(result):
+        if not all(isinstance(v, list) and v for v in g.values()):
+            fail("group '%s' would be empty, nothing written" % list(g)[0])
+
+    if dry_run:
+        print("\n".join(difflib.unified_diff(text.splitlines(), lines, "now", "after", lineterm="")))
+        return
+
+    os.makedirs(BACKUPS, exist_ok=True)
+    with open(os.path.join(BACKUPS, time.strftime("services.yaml.%Y%m%d-%H%M%S")), "wb") as f:
+        f.write(raw)
+    for old in sorted(x for x in os.listdir(BACKUPS) if x.startswith("services.yaml."))[:-20]:
+        os.remove(os.path.join(BACKUPS, old))
+
+    tmp = YAML + ".new"
+    info = os.stat(YAML)
+    with open(tmp, "wb") as f:
+        f.write(result.encode("utf-8"))
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, info.st_mode & 0o777)
+    os.chown(tmp, info.st_uid, info.st_gid)
+    with open(YAML, "rb") as f:
+        if f.read() != raw:                      # someone saved the file meanwhile
+            os.remove(tmp)
+            print("services.yaml changed meanwhile, trying again next time")
+            return
+    os.replace(tmp, YAML)
+    for e in events:
+        print(e)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,8 @@
+[Unit]
+Description=Homepage: update the image, roll back if it fails
+After=docker.service network-online.target
+Requires=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homepage-update
+TimeoutStartSec=30min
