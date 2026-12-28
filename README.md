@@ -213,6 +213,10 @@ Internal IPs (`192.168.8.x`) reflect a private homelab network. Replace with you
 - [Ansible Documentation](https://docs.ansible.com/)
 - [Homepage](https://gethomepage.dev/) · [AdGuard Home](https://adguard.com/en/adguard-home/) · [Nginx Proxy Manager](https://nginxproxymanager.com/)
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
 **Last updated:** 2026-12-28
