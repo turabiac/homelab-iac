@@ -1,0 +1,5 @@
+---
+# Shared by both stacks.
+# /mnt/cache, not /mnt/user: appdata lives on the SSD pool only, and SQLite over the unRAID user share was unreliable.
+nas_server: "192.168.8.30"
+nas_export_path: "/mnt/cache/appdata"

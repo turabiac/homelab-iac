@@ -85,11 +85,18 @@
   when: resolved_stub.changed
   become: yes
 
-# Remove the broken symlink
+# With the stub listener off, the symlink points to a resolver that is not there.
+# Only a symlink is removed: deleting the static file too would report a change on every run.
+- name: Check whether resolv.conf is still a symlink
+  ansible.builtin.stat:
+    path: /etc/resolv.conf
+  register: resolv_conf
+
 - name: Remove systemd-resolved resolv.conf symlink
   ansible.builtin.file:
     path: /etc/resolv.conf
     state: absent
+  when: resolv_conf.stat.islnk | default(false)
   become: yes
 
 # Create a static resolv.conf pointing to Cloudflare/Google

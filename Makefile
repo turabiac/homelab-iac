@@ -26,8 +26,8 @@ destroy:
 
 bundle-context:
 	@echo "Bundling codebase into XML format for LLM audit..."
-	@find . -type f \( -name "*.tf" -o -name "*.tfvars" -o -name "*.yml" -o -name "*.j2" -o -name "*.cfg" -o -name "Makefile" \) \
+	@find . -type f \( -name "*.tf" -o -name "*.yml" -o -name "*.j2" -o -name "*.cfg" -o -name "Makefile" \) \
 		! -path "*/.*" \
-		! -name "*.tfstate*" \
+		! -name "*.tfstate*" ! -name "*secrets*" \
 		-exec sh -c 'for f; do echo "\n<file path=\"$$f\">"; cat "$$f"; echo "</file>"; done' _ {} + > codebase_audit.xml
 	@echo "Done! File created: codebase_audit.xml"

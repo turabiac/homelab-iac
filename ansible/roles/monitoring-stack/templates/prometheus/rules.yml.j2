@@ -1,0 +1,53 @@
+groups:
+  - name: ups_fsp
+    interval: 15s
+    rules:
+      # Recording rules
+      - record: ups:output_watts
+        expr: |
+          nut_output_voltage_volts{ups="fsp_ups"}
+          * nut_output_current_amperes{ups="fsp_ups"}
+          * 0.9
+
+      - record: ups:runtime_minutes
+        expr: nut_battery_runtime_seconds{ups="fsp_ups"} / 60
+
+      - record: ups:wh_per_hour
+        expr: avg_over_time(ups:output_watts[1h]) / 1000
+
+      # Output power in W (2000 VA / 1800 W UPS, power factor 0.9).
+      # The UPS sometimes reports 0 A and 0 % load while every host on it stays up
+      # (6.6 % of samples, Nov-Dec 2026): those samples are dropped, not counted.
+      # Until 2026-12-19 this was clamp_min(..., 140), which counted them as 140 W.
+      - record: ups:estimated_watts
+        expr: |
+          nut_output_voltage_volts{ups="fsp_ups"}
+          * nut_output_current_amperes{ups="fsp_ups"}
+          * 0.9
+          > 50
+
+
+      # # Alerting rules
+      # - alert: UPSOnBattery
+      #   expr: network_ups_tools_ups_status{ups="fsp_ups", flag="OB"} == 1
+      #   for: 30s
+      #   labels:
+      #     severity: critical
+      #   annotations:
+      #     summary: "UPS fsp_ups is on battery"
+
+      # - alert: UPSLowRuntime
+      #   expr: nut_battery_runtime_seconds{ups="fsp_ups"} < 600
+      #   for: 1m
+      #   labels:
+      #     severity: critical
+      #   annotations:
+      #     summary: "UPS runtime under 10 minutes"
+
+      # - alert: UPSHighLoad
+      #   expr: nut_ups_load_percent{ups="fsp_ups"} > 80
+      #   for: 10m
+      #   labels:
+      #     severity: warning
+      #   annotations:
+      #     summary: "UPS load above 80%"

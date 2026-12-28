@@ -13,9 +13,8 @@ services:
           memory: 256M
 
     volumes:
-      # Host path is the NAS appdata mount (/opt/docker), same pattern as Homepage and NPM.
-      # Ansible mounts 192.168.8.30:/mnt/user/appdata/svc-docker01 there. Compose does not open SMB itself.
-      - /opt/docker/homebox/data:/data
+      # SQLite on the VM disk, same reason as the AdGuard work database: no NFS locks or latency.
+      - homebox_data:/data
     environment:
       - TZ=Europe/Istanbul
       - HBOX_LOG_LEVEL=info
@@ -32,3 +31,9 @@ services:
 networks:
   npm_default:
     external: true
+
+volumes:
+  # Created by Ansible before compose runs.
+  homebox_data:
+    external: true
+    name: homebox_data

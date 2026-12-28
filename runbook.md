@@ -7,7 +7,7 @@ This runbook describes how to **destroy and fully rebuild** the homelab VMs and 
 | Host | VM name (Proxmox) | IP | Ansible group | Role |
 |------|-------------------|-----|---------------|------|
 | Docker stack | `svc-docker01` | `192.168.8.20` | `docker_nodes` | AdGuard, NPM, Homepage, Homebox, Promtail |
-| Monitoring stack | `mon-stack01` | `192.168.8.40` | `monitoring_nodes` | Prometheus, Grafana, exporters |
+| Monitoring stack | `mon-stack01` | `192.168.8.40` | `monitoring_nodes` | Prometheus, Grafana, Loki, exporters |
 
 Shared dependencies:
 
@@ -46,8 +46,8 @@ cd homelab-iac
 
 - Control node can reach `192.168.8.0/24`
 - NAS at `192.168.8.30` is online with NFS exports:
-  - `192.168.8.30:/mnt/user/appdata/svc-docker01` → mounted at `/opt/docker` on `svc-docker01`
-  - `192.168.8.30:/mnt/user/appdata/mon-stack01` → mounted at `/opt/docker/mon-stack01` on `mon-stack01`
+  - `192.168.8.30:/mnt/cache/appdata/svc-docker01` → mounted at `/opt/docker` on `svc-docker01`
+  - `192.168.8.30:/mnt/cache/appdata/mon-stack01` → mounted at `/opt/docker/mon-stack01` on `mon-stack01`
 
 ### Credentials
 
@@ -149,7 +149,8 @@ cd ..
 
 ### 3.4 Idempotency verification
 
-Run the playbook a second time. A healthy, fully converged system should report **zero changes**:
+Run the playbook a second time. A converged system should report no changes. If a task still does, fix the task: a change on every run hides a real one.
+
 
 ```bash
 cd ansible
@@ -196,8 +197,8 @@ ssh svc-infra@192.168.8.40 'mount | grep mon-stack01'
 
 Expected NFS mounts:
 
-- `192.168.8.30:/mnt/user/appdata/svc-docker01` on `/opt/docker`
-- `192.168.8.30:/mnt/user/appdata/mon-stack01` on `/opt/docker/mon-stack01`
+- `192.168.8.30:/mnt/cache/appdata/svc-docker01` on `/opt/docker`
+- `192.168.8.30:/mnt/cache/appdata/mon-stack01` on `/opt/docker/mon-stack01`
 
 ### 4.3 Docker services (svc-docker01)
 
@@ -236,7 +237,7 @@ journalctl -u homepage-sync -u homepage-update
 ssh svc-infra@192.168.8.40 'docker ps --format "table {{.Names}}\t{{.Status}}"'
 ```
 
-Expected containers include: `prometheus`, `grafana`, `telegraf`, `node-exporter`, `nut-exporter`.
+Expected containers include: `prometheus`, `grafana`, `loki`, `promtail`, `telegraf`, `node-exporter`, `nut-exporter`.
 
 Application checks:
 
@@ -305,7 +306,7 @@ ssh svc-infra@192.168.8.40 'df -h /opt/docker/mon-stack01 && mount | grep nfs'
 
 **Checks on NAS (`192.168.8.30`):**
 
-- Export paths exist: `/mnt/user/appdata/svc-docker01` and `/mnt/user/appdata/mon-stack01`
+- Export paths exist: `/mnt/cache/appdata/svc-docker01` and `/mnt/cache/appdata/mon-stack01`
 - NFS is running and the VM subnets are allowed
 - Test from VM: `showmount -e 192.168.8.30`
 
@@ -341,7 +342,8 @@ cd ansible && ansible-playbook playbooks/site.yml && cd ..
 | Action | Data impact |
 |--------|-------------|
 | `make destroy` / `terraform destroy` | VMs and local disks removed |
-| NFS appdata on NAS | **Preserved** — configs, Grafana DB, Prometheus data survive rebuild |
+| NFS appdata on NAS | **Preserved** — configs, Grafana DB, Prometheus and Loki data survive rebuild |
+| Docker volumes on the VM disk (Homebox, AdGuard statistics) | **Lost** with the VM. Take a backup first, see [Homebox data](#homebox-data) |
 | Re-run `make deploy` | Idempotent; safe to run multiple times after fixing root cause |
 
 **Rollback:** If a rebuild fails mid-way, fix the underlying issue (NAS, API token, template), then re-run `make deploy`. No need to destroy again unless Terraform state and Proxmox are out of sync.
@@ -354,3 +356,18 @@ rsync -av svc-infra@192.168.8.40:/opt/docker/mon-stack01/ ./backup/mon-stack01/
 ```
 
 Or snapshot the NAS `appdata` share from unRAID before running `make destroy`.
+
+### Homebox data
+
+The Homebox inventory is in the Docker volume `homebox_data` on the disk of `svc-docker01`, not on the NAS. `/opt/docker/homebox/data` on the NAS is an old copy from October 2026; do not restore from it.
+
+Before a rebuild, save the volume; after `make deploy`, put it back:
+
+```bash
+# before
+ssh svc-infra@192.168.8.20 'docker stop homebox && docker run --rm -v homebox_data:/d alpine tar -C /d -czf - .' > homebox_data.tgz
+# after
+ssh svc-infra@192.168.8.20 'docker stop homebox && docker run --rm -i -v homebox_data:/d alpine tar -C /d -xzf - && docker start homebox' < homebox_data.tgz
+```
+
+If the VM is already gone, take the same folder (`/var/lib/docker/volumes/homebox_data/_data`) from the last Proxmox Backup Server backup of VM 200.

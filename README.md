@@ -1,13 +1,13 @@
 # Homelab Infrastructure as Code
 
-Personal homelab automation for Proxmox VE. Terraform provisions VMs; Ansible configures the OS and deploys containerized services. Configuration lives in Git — persistent data lives on NAS backups.
+Personal homelab automation for Proxmox VE. Terraform provisions VMs; Ansible configures the OS and deploys containerized services. Configuration lives in Git, data on the NAS or on the VM disk. Both are backed up every night, except the Prometheus history.
 
 This is not production infrastructure, but it follows the same patterns: modular IaC, idempotent playbooks, secrets outside Git, and a documented rebuild path.
 
 ## What This Demonstrates
 
 - **Infrastructure provisioning** — reusable Terraform module for Proxmox QEMU VMs via cloud-init
-- **Configuration management** — Ansible roles with idempotent tasks (safe to re-run)
+- **Configuration management** — Ansible roles; every template was rendered and compared with the running machines on 2026-12-28
 - **Container orchestration** — Docker Compose stacks for network and monitoring services
 - **Operations** — Makefile-driven deploy/destroy and a full rebuild runbook
 
@@ -21,7 +21,7 @@ graph TB
 
     subgraph Proxmox["Proxmox — pve01"]
         VM1["svc-docker01<br/>2 vCPU · 2 GB RAM<br/>192.168.8.20"]
-        VM2["mon-stack01<br/>4 vCPU · 4 GB RAM<br/>192.168.8.40"]
+        VM2["mon-stack01<br/>4 vCPU · 2 GB RAM<br/>192.168.8.40"]
     end
 
     subgraph DockerStack["svc-docker01 services"]
@@ -36,6 +36,7 @@ graph TB
         PROM["Prometheus"]
         GRAF["Grafana"]
         TEL["Telegraf"]
+        LOKI["Loki · Promtail"]
         EXP["Node / NUT exporters"]
     end
 
@@ -51,7 +52,7 @@ graph TB
 | Host | Proxmox VM | IP | Ansible group | Services |
 |------|------------|-----|---------------|----------|
 | Docker stack | `svc-docker01` | `192.168.8.20` | `docker_nodes` | AdGuard Home, Nginx Proxy Manager, Homepage, Homebox, Promtail |
-| Monitoring | `mon-stack01` | `192.168.8.40` | `monitoring_nodes` | Prometheus, Grafana, Telegraf, exporters |
+| Monitoring | `mon-stack01` | `192.168.8.40` | `monitoring_nodes` | Prometheus, Grafana, Loki, Promtail, Telegraf, exporters |
 
 Shared: Proxmox node `pve01`, Ubuntu 22.04 template VMID `9000`, automation user `svc-infra`, gateway `192.168.8.1`.
 
@@ -148,7 +149,7 @@ ssh svc-infra@192.168.8.40 'docker ps --format "table {{.Names}}\t{{.Status}}"'
 
 - `docker-stack` role: NFS mount → Docker install → AdGuard / NPM / Homepage / Homebox / Promtail (log shipper to Loki)
   - Homepage keeps itself current with two systemd timers: `homepage-sync` adds every new Nginx Proxy Manager host to the dashboard, `homepage-update` installs new `v2` images weekly and rolls back a version that does not come up healthy
-- `monitoring-stack` role: NFS mount → Docker install → Prometheus / Grafana / Telegraf / exporters
+- `monitoring-stack` role: NFS mount → Docker install → Prometheus / Grafana / Loki / Promtail / Telegraf / exporters
 
 Playbooks:
 
@@ -176,7 +177,7 @@ homelab-iac/
     │   └── group_vars/
     └── roles/
         ├── docker-stack/               # AdGuard, NPM, Homepage, Homebox, Promtail
-        └── monitoring-stack/           # Prometheus, Grafana, exporters
+        └── monitoring-stack/           # Prometheus, Grafana, Loki, exporters
 ```
 
 ## Documentation
@@ -212,6 +213,10 @@ Internal IPs (`192.168.8.x`) reflect a private homelab network. Replace with you
 - [Ansible Documentation](https://docs.ansible.com/)
 - [Homepage](https://gethomepage.dev/) · [AdGuard Home](https://adguard.com/en/adguard-home/) · [Nginx Proxy Manager](https://nginxproxymanager.com/)
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
-**Last updated:** 2026-07-20
+**Last updated:** 2026-12-28
