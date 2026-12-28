@@ -1,0 +1,74 @@
+#!/bin/bash
+# homepage-update: moves Homepage to the newest image behind the tag in its compose file.
+#  - asks the registry first and downloads nothing when there is no new version
+#  - if the new version does not come up healthy, returns to the old one and
+#    does not try that version again
+# Log: journalctl -u homepage-update
+set -u
+STACK=/opt/stacks/homepage/docker-compose.yml
+YAML=/opt/docker/homepage/config/services.yaml
+HOST=home.lab.local
+PREVIOUS=homepage-previous:rollback
+STATE=/var/lib/homepage-update
+WAIT=${HU_WAIT:-150}
+IMG=$(docker compose -f $STACK config --images | head -1)
+mkdir -p $STATE
+exec 8>/run/homepage-update.lock; flock -n 8 || exit 0
+
+err() { echo "<3>$*"; }
+version() { docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null; }
+
+# Does the page really work: Docker health check, page through nginx, number of services
+healthy() {
+  [ "$(docker inspect -f '{{.State.Health.Status}}' homepage 2>/dev/null)" = healthy ] || return 1
+  [ "$(curl -sk -m 10 -o /dev/null -w '%{http_code}' --resolve $HOST:443:127.0.0.1 https://$HOST/)" = 200 ] || return 1
+  curl -s -m 10 -H "Host: $HOST" http://127.0.0.1:3005/api/services | python3 -c '
+import json, sys, yaml
+def count(x):
+    if isinstance(x, list): return sum(map(count, x))
+    if isinstance(x, dict): return len(x.get("services") or []) + count(x.get("groups") or [])
+    return 0
+page = count(json.load(sys.stdin))
+file = sum(len(v) for g in yaml.safe_load(open(sys.argv[1], encoding="utf-8")) for v in g.values())
+sys.exit(0 if page >= file > 0 else 1)' $YAML 2>/dev/null
+}
+# After an install: wait until healthy, then it must still be so 15 s later without a crash
+settle() {
+  local end=$((SECONDS + WAIT))
+  until healthy; do [ $SECONDS -ge $end ] && return 1; sleep 3; done
+  sleep 15; healthy && [ "$(docker inspect -f '{{.RestartCount}}' homepage)" = 0 ]
+}
+# nas-data-guard restarts containers on its own, its lock keeps it away meanwhile
+up() { ( flock -w 90 9; docker compose -f $STACK up -d --pull never 9>&- ) 9>/run/nas-data-guard.lock 2>&1 | tail -3; }
+
+healthy || { echo "the page is not healthy right now (NAS or nginx down?), update postponed"; exit 0; }
+old=$(docker inspect -f '{{.Image}}' homepage)
+
+if [ -z "${HU_TEST_IMAGE:-}" ]; then
+  digest=$(docker buildx imagetools inspect "$IMG" --format '{{.Manifest.Digest}}' 2>/dev/null)
+  [ -n "$digest" ] || { echo "registry not reachable, trying again next time"; exit 0; }
+  docker image inspect -f '{{join .RepoDigests " "}}' "$old" | grep -q "$digest" && { echo "up to date: $(version "$old")"; exit 0; }
+  [ "$(cat $STATE/bad 2>/dev/null)" = "$digest" ] && { echo "this version failed before, skipped: $digest"; exit 0; }
+  docker pull -q "$IMG" >/dev/null || { echo "download failed, trying again next time"; docker tag "$old" "$IMG"; exit 0; }
+else
+  digest=test; docker tag "$HU_TEST_IMAGE" "$IMG"      # test: installs a local image
+fi
+
+new=$(docker image inspect -f '{{.Id}}' "$IMG")
+older=$(docker image inspect -f '{{.Id}}' $PREVIOUS 2>/dev/null)
+docker tag "$old" $PREVIOUS
+up
+if settle; then
+  echo "updated: $(version "$old") -> $(version "$new")"
+  [ -n "$older" ] && [ "$older" != "$old" ] && [ "$older" != "$new" ] && docker image rm "$older" >/dev/null 2>&1
+  exit 0
+fi
+
+err "new version ($(version "$new")) did not come up healthy, returning to $(version "$old")"
+docker logs --tail 15 homepage 2>&1 | cut -c1-300
+docker tag "$old" "$IMG"
+echo "$digest" > $STATE/bad
+up
+if settle; then err "old version is back, the page works"; else err "old version does not work either, needs a look by hand"; fi
+docker image rm "$new" >/dev/null 2>&1
+exit 1

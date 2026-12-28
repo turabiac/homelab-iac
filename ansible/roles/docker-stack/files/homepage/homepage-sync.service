@@ -1,0 +1,7 @@
+[Unit]
+Description=Homepage: add nginx-proxy-manager hosts to the dashboard
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homepage-sync
+TimeoutStartSec=120

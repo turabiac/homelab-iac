@@ -216,6 +216,20 @@ curl -s -o /dev/null -w "%{http_code}\n" http://192.168.8.20:3005   # Homepage
 curl -s -o /dev/null -w "%{http_code}\n" http://192.168.8.20:3100   # Homebox
 ```
 
+#### Homepage automation
+
+Homepage edits its own service list and updates its own image. Both run on `svc-docker01`:
+
+```bash
+systemctl list-timers 'homepage-*'
+sudo homepage-sync --dry-run                      # show what would be added or removed
+sudo systemctl start homepage-update              # look for a new version now
+journalctl -u homepage-sync -u homepage-update
+```
+
+- Handwritten entries in `/opt/docker/homepage/config/services.yaml` are never touched. To keep a host off the page, add `# hide: example.lab.local` to that file.
+- The image follows the `v2` tag. A move to `v3` is a manual change of the compose template.
+
 ### 4.4 Monitoring stack (mon-stack01)
 
 ```bash

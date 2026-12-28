@@ -1,6 +1,8 @@
 services:
   homepage:
-    image: ghcr.io/gethomepage/homepage:v0.8.9
+    # The v2 tag is the newest v2.x release. homepage-update.timer checks it weekly and
+    # rolls back a version that does not start. It never moves to v3 by itself.
+    image: ghcr.io/gethomepage/homepage:v2
     container_name: homepage
     restart: unless-stopped
     ports:
@@ -11,13 +13,15 @@ services:
         limits:
           cpus: '0.5'
           memory: 256M
-    
+
     volumes:
-      # Absolute path for config, local path for docker socket
       - /opt/docker/homepage/config:/app/config
-      - /var/run/docker.sock:/var/run/docker.sock
+      # docker.sock is left out on purpose: nothing used it, and it would give an image
+      # that updates itself full control of this machine.
     environment:
       - TZ=Europe/Istanbul
+      # Required since v1: the addresses the page may be opened with
+      - HOMEPAGE_ALLOWED_HOSTS=home.lab.local,192.168.8.20:3005
     mem_limit: 256m
     networks:
       # Added to the same network for reverse proxy access
