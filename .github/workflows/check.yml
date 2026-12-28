@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3   # the runner image has no Terraform
       - name: Terraform
         working-directory: terraform/environments/production
         run: terraform init -backend=false -input=false && terraform validate
