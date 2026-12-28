@@ -15,35 +15,13 @@
   loop: "{{ docker_stack_services }}"
   become: yes
 
-- name: Ensure Homebox persistent data directory on NAS mount
-  ansible.builtin.file:
-    path: /opt/docker/homebox/data
-    state: directory
-    mode: '0755'
+# Homebox keeps SQLite in a named volume on the VM disk. A missing volume is created empty; its data comes back
+# from the VM backup, never from an old copy on the NAS (see runbook, "Homebox data").
+- name: Create the Homebox data volume
+  community.docker.docker_volume:
+    name: homebox_data
+  when: "'homebox' in docker_stack_services"
   become: yes
-
-- name: Check legacy Homebox data on local stack path
-  ansible.builtin.stat:
-    path: /opt/stacks/homebox/homebox_data
-  register: homebox_legacy_data
-
-- name: List existing Homebox data on NAS path
-  ansible.builtin.find:
-    paths: /opt/docker/homebox/data
-    file_type: any
-    recurse: false
-  register: homebox_nas_data
-  become: yes
-
-- name: Migrate legacy Homebox data to NAS when destination is still empty
-  ansible.builtin.command:
-    cmd: rsync -a /opt/stacks/homebox/homebox_data/ /opt/docker/homebox/data/
-  become: yes
-  when:
-    - homebox_legacy_data.stat.isdir | default(false)
-    - (homebox_nas_data.matched | default(0)) == 0
-  register: homebox_migrate
-  changed_when: homebox_migrate.rc == 0
 
 # Copy the compose templates from Git to the server
 - name: Deploy docker-compose files from templates

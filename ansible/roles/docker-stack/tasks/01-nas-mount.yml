@@ -13,10 +13,10 @@
 
 - name: Mount NFS share from NAS to local folder with resilient options
   ansible.posix.mount:
-    src: "192.168.8.30:/mnt/user/appdata/svc-docker01"
+    src: "{{ nas_server }}:{{ nas_export_path }}/svc-docker01"
     path: "/opt/docker"
     fstype: nfs
-    opts: "rw,relatime,v3,tcp,rsize=1048576,wsize=1048576,noauto,x-systemd.automount,x-systemd.idle-timeout=600,soft,timeo=100,retrans=2,nosuid,nodev,noexec"
+    opts: "rw,relatime,vers=3,tcp,rsize=1048576,wsize=1048576,soft,timeo=100,retrans=2,nosuid,nodev,noexec,_netdev,x-systemd.mount-timeout=30"
     state: mounted
   become: yes
 

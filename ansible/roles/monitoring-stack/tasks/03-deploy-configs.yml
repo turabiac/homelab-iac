@@ -8,10 +8,34 @@
     mode: "0666"
   notify: Reload prometheus
 
+- name: Deploy Prometheus recording rules
+  ansible.builtin.template:
+    src: prometheus/rules.yml.j2
+    dest: "{{ docker_data_mount }}/prometheus/config/rules.yml"
+    mode: "0666"
+  notify: Reload prometheus
+
 - name: Deploy Telegraf configuration
   ansible.builtin.template:
     src: telegraf/telegraf.conf.j2
     dest: "{{ docker_data_mount }}/telegraf/telegraf.conf"
     mode: "0644"
+  notify: Restart monitoring stack
+  become: yes
+
+- name: Create stack folders for Loki and Promtail
+  ansible.builtin.file:
+    path: "/opt/stacks/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [loki, promtail]
+  become: yes
+
+- name: Deploy Loki and Promtail configuration
+  ansible.builtin.template:
+    src: "{{ item }}/{{ item }}-config.yaml.j2"
+    dest: "/opt/stacks/{{ item }}/{{ item }}-config.yaml"
+    mode: "0644"
+  loop: [loki, promtail]
   notify: Restart monitoring stack
   become: yes

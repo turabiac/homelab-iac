@@ -20,6 +20,15 @@ scrape_configs:
         target_label: unit
       - source_labels: [__journal_priority_keyword]
         target_label: level
+    # BuildKit logs transient session tunnel errors during `docker compose up --build`.
+    # They are not dockerd or container failures; drop them before Loki.
+    pipeline_stages:
+      - match:
+          selector: '{unit="docker.service"}'
+          stages:
+            - drop:
+                expression: '(session healthcheck|only one connection allowed)'
+                drop_counter_reason: buildkit_session_noise
 
   - job_name: docker
     static_configs:

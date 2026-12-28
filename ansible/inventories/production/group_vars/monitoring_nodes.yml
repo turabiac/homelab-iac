@@ -2,8 +2,6 @@
 # Variables for mon-stack01 (monitoring_nodes group).
 # Secrets (passwords, API tokens) belong in monitoring_nodes.vault.yml
 
-nas_server: "192.168.8.30"
-nas_export_path: "/mnt/user/appdata"
 docker_data_mount: "/opt/docker/mon-stack01"
 monitoring_timezone: "Europe/Istanbul"
 
@@ -17,12 +15,17 @@ monitoring_services:
   - telegraf
   - nut-exporter
   - node-exporter
+  - loki
+  - promtail
 
 prometheus_scrape_interval: "15s"
-prometheus_scrape_timeout: "12s"
+prometheus_scrape_timeout: "5s"
 
 nut_server: "192.168.8.99:3493"
 nut_exporter_port: 9995
 nut_exporter_address: "192.168.8.40:9995"
 proxmox_node_exporter_target: "192.168.8.99:9100"
 nas_node_exporter_target: "192.168.8.30:9100"
+telegraf_target: "192.168.8.40:9273"
+platform_lab_target: "192.168.8.45:9100"
+promtail_loki_push_url: "http://192.168.8.40:3100/loki/api/v1/push"

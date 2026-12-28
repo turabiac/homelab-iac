@@ -1,0 +1,24 @@
+# Checks that need no server: Terraform and Ansible syntax, and that every template renders to a valid file.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Terraform
+        working-directory: terraform/environments/production
+        run: terraform init -backend=false -input=false && terraform validate
+      - name: Install Ansible
+        run: pip install --break-system-packages "ansible==10.*"   # brings ansible.posix and community.docker with it
+      - name: Ansible
+        working-directory: ansible
+        run: ansible-playbook playbooks/site.yml --syntax-check
+      - name: Templates
+        run: python3 scripts/check_templates.py

@@ -100,7 +100,7 @@ module "mon_stack_node" {
   clone_template_id = 9000
   cpu               = "host"
   cores             = 4            # monitoring needs more RAM/CPU than docker01
-  memory            = 4096
+  memory            = 2048
   bridge_name       = "vmbr0"
   ip_address        = "192.168.8.22/24"   # use your real IP
   gateway           = "192.168.8.1"
@@ -131,7 +131,7 @@ And variables in `ansible/inventories/production/group_vars/monitoring_nodes.yml
 
 ```yaml
 nas_server: "192.168.8.30"
-nas_export_path: "/mnt/user/appdata"
+nas_export_path: "/mnt/cache/appdata"
 docker_data_mount: "/opt/docker/mon-stack01"
 monitoring_timezone: "Europe/Istanbul"
 

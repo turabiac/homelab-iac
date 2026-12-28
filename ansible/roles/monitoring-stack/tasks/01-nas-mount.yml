@@ -17,6 +17,16 @@
     mode: "0777"
   become: yes
 
+- name: Mount NAS appdata share for monitoring node
+  ansible.posix.mount:
+    path: "{{ docker_data_mount }}"
+    src: "{{ nas_server }}:{{ nas_export_path }}/mon-stack01"
+    fstype: nfs
+    opts: "rw,sync,hard,vers=3,_netdev,x-systemd.mount-timeout=60"
+    state: mounted
+  become: yes
+
+# After the mount: created before it, the folders would land on the VM disk and be hidden by the share.
 - name: Create per-service data directories on NAS mount
   ansible.builtin.file:
     path: "{{ docker_data_mount }}/{{ item }}"
@@ -26,17 +36,8 @@
     - prometheus/data
     - prometheus/config
     - grafana
+    - loki
     - telegraf
-    - nut-exporter
-  become: yes
-
-- name: Mount NAS appdata share for monitoring node
-  ansible.posix.mount:
-    path: "{{ docker_data_mount }}"
-    src: "{{ nas_server }}:{{ nas_export_path }}/mon-stack01"
-    fstype: nfs
-    opts: "rw,sync,hard,intr,nfsvers=3"
-    state: mounted
   become: yes
 
 - name: Disk Expansion and LVM Resizing Operations

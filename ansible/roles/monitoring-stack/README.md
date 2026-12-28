@@ -10,16 +10,17 @@ Idempotent configuration for **mon-stack01** — the homelab observability node.
 | Grafana | Dashboards and visualization |
 | Telegraf | Host/container metrics collector |
 | nut-exporter | UPS metrics (Network UPS Tools) |
-| Alertmanager | *(optional)* Alert routing |
-| node-exporter | *(optional)* Linux host metrics |
+| node-exporter | Linux host metrics |
+| Loki | Log store |
+| Promtail | Ships this machine's journal to Loki |
 
 ## Role task flow
 
 ```
 01-nas-mount.yml      → NFS mount for persistent config/data
-02-docker-install.yml → Docker Engine (or depend on docker role)
-03-deploy-containers.yml → Render compose templates + docker compose up
-04-configure-prometheus.yml → Scrape targets, retention, rules
+02-docker-install.yml → Docker Engine
+03-deploy-configs.yml → Prometheus targets and rules, Telegraf, Loki, Promtail
+04-deploy-containers.yml → Render compose templates + docker compose up
 ```
 
 ## Usage
@@ -29,14 +30,14 @@ cd ansible
 ansible-playbook playbooks/mon-stack.yml
 ```
 
-## Data persistence (planned)
+## Data persistence
 
 ```
 /opt/docker/mon-stack01/
 ├── prometheus/data/
 ├── prometheus/config/
 ├── grafana/
-├── alertmanager/
+├── loki/
 └── telegraf/
 ```
 
